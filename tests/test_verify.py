@@ -54,6 +54,9 @@ class Verify(unittest.TestCase):
         r = self.check(); self.assertEqual((r['errors'], r['review']), ([], [])); self.assertEqual(r['prompts'], ['do one', 'do two'])
         self.assertEqual(r['files']['new0.txt'], {'model': 1, 'command': 0}); self.assertEqual(r['files']['a.txt'], {'model': 0, 'command': 2})
         self.assertIn('**Certified**', verify.markdown(r))
+    def test_lines_typed_in_a_command(self):
+        run_ = lambda c: [{'exchanges': [{'response': [{'type': 'tool_use', 'name': 'Bash', 'input': {'command': c}}]}]}]
+        base = git(self.p, 'rev-parse', 'main'); self.assertEqual(verify.attribute(self.p, base, 'pr', run_('cat > x <<E\ncommand1\nE'))['a.txt'], {'model': 1, 'command': 1})
     def test_changed_code(self):
         open(self.p + '/a.txt', 'a').write('extra\n'); git(self.p, 'commit', '-qam', 'x'); self.bad('differs from the certified result')
     def test_changed_files(self):

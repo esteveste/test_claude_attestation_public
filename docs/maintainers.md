@@ -1,55 +1,69 @@
-# For maintainers
+# Accept certified agent changes
 
-Your project decides **where the agent works** (a Docker image), **what it may download** and **which tests must pass**. Contributors only choose one of your environments by name.
+Contributors' agents work in **an environment you define**. Every pull request gets a verdict and a readable session. No secrets are needed in your project.
 
-## Define environments
-In `.github/certified-agent.json`:
+**You need:** `git`, Python 3 and the [GitHub CLI](https://cli.github.com); Docker to try environments locally.
 
+## 1. Install
+In a clone of your project:
+```
+git clone https://github.com/esteveste/test_claude_attestation_public ../certify-tool
+alias certify="$PWD/../certify-tool/certify"
+certify init
+```
+This adds three small workflows and `.github/certified-agent.json`.
+
+## 2. Describe your environment
+Edit `environments` in `.github/certified-agent.json`:
 ```json
-{
- "environments": {
+"environments": {
   "default": {
-   "dockerfile": ".github/certified-agent/python.Dockerfile",
-   "packages": ["pypi"],
-   "test": "python -m pytest -q python"
-  },
-  "node": {
-   "dockerfile": ".github/certified-agent/node.Dockerfile",
-   "packages": ["npm"],
-   "test": "node --test js/*.test.js"
+    "dockerfile": ".github/certified-agent/Dockerfile",
+    "packages": ["pypi"],
+    "test": "python -m pytest -q"
   }
- },
- "review_paths": ["python/test_"]
-}
+},
+"review_paths": ["tests/"]
 ```
-
-| Key | Meaning | If left out |
+| Setting | Meaning | If left out |
 |---|---|---|
-| `dockerfile` | Your image. Any glibc base (Debian, Ubuntu, …) with `bash` and `git`; not Alpine. It is built from the repository's files, so `COPY requirements.txt` works. | a small image with Node, Python and git |
-| `packages` | Registries the agent may download from while it works: `pypi`, `npm`. Each download is recorded with its hash. | no downloads |
-| `test` | Run on the final result in a fresh container with no network. It must pass. | no tests |
-| `review_paths` | Path prefixes a person must always look at, such as your tests. | none |
+| `dockerfile` | Your image, with your tools and dependencies | a small image with Node, Python and git |
+| `packages` | What the agent may download: `pypi`, `npm` | nothing |
+| `test` | Must pass on the final result | no tests |
+| `review_paths` | Files a person must always look at | none |
 
-The same file holds the trust settings: `signer_workflow`, `signer_digests` (the exact commit of the workflow you trust), `predicate_type` and `models`.
-
-A complete example is in `examples/project/`.
-
-## Try them
+A Dockerfile for a Python project:
+```dockerfile
+FROM python:3.13-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends git
+COPY requirements.txt /tmp/
+RUN pip install -r /tmp/requirements.txt pytest
 ```
-certify check          # every environment
-certify check node     # one
+Any Debian or Ubuntu style image with `bash` and `git` works; Alpine doesn't. Add more environments under other names, and contributors pick one with `--env NAME`.
+
+## 3. Try it and turn it on
 ```
-This builds the image and runs your tests on the current commit. It needs Docker, but no model and no token.
+certify check       # builds each environment and runs its tests; no model, no token
+```
+Commit `.github/` to your default branch. Then, in **Settings → Branches**, require the status **`certified`**.
 
-## Good to know
-- **Put dependencies in the image.** The build has network access, so installing there is faster and keeps runs predictable. Use `packages` only if the agent may try new ones.
-- **A new dependency needs two steps.** Tests run in your image, so merge the Dockerfile or requirements change first.
-- **Pin the base image** by digest (`FROM python:3.13-slim@sha256:…`), so that every run uses the same one.
-- **Nobody can swap the environment.** It is read from the upstream commit the work starts from. A change to it in a pull request has no effect on that pull request's runs.
-- **The agent runs as user 1000** without root, so install system packages in the Dockerfile.
-- **Put your test files in `review_paths`.** Otherwise the agent could make a failing test pass by editing it, and nobody would be told.
+## Reading the verdict
+| Verdict | Meaning |
+|---|---|
+| **Certified** | The code is exactly what the agent produced from the prompts shown, and your tests pass. |
+| **Certified, needs review** | The same, and something listed deserves a look, such as an edited test. |
+| **Not certified** | Something doesn't match. The report says what. |
 
-## Turn on the check
-Copy `certify.yml`, `pr.yml` and `verify.yml` to `.github/workflows/`. Each pull request then gets a commit status named `certified` and a report.
+**Certified means genuine, not good or safe.** Read the prompts, and review the code as you normally would.
 
-Review any pull request that touches `.github/` by hand, whatever its checks say: a pull request can add its own workflow with a job of the same name.
+## Keep it safe
+- **Put your tests in `review_paths`.** Otherwise the agent could edit a failing test and nobody would be told.
+- **Review changes to `.github/` by hand.** A pull request can add its own check with the same name.
+- **Pin your base image** by digest (`FROM python:3.13-slim-bookworm@sha256:…`) so every run is the same.
+- **New dependencies go first.** Tests run in your image, so merge the Dockerfile change before code that needs it.
+
+## Update or remove
+- **Update:** `git -C ../certify-tool pull`, then `certify init` again. Your settings are kept.
+- **Remove:** delete `certify.yml`, `pr.yml` and `verify.yml` from `.github/workflows/`, and the `certified` requirement.
+
+A full example with two environments is in [`examples/project/`](../examples/project/).

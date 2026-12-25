@@ -3,8 +3,10 @@ Accept agent-written pull requests with proof of where they came from: which pro
 
 **This is a test repository.** The design is unreviewed; don't rely on it yet.
 
-- **Maintainers:** `certify init` adds a config file and three small workflows. Then choose your Docker image, package registries and tests. See [docs/maintainers.md](docs/maintainers.md).
-- **Contributors:** `certify setup OWNER/PROJECT`, then `certify run "..."` and `certify pr RUN`. You use your own Claude login, stored as an encrypted secret in your own fork. The agent never sees it.
+| I want to… | Read |
+|---|---|
+| contribute to a project with my own Claude subscription | [For contributors](docs/contributors.md) |
+| accept certified changes in my project | [For maintainers](docs/maintainers.md) |
 
 **Runs are public:** prompts, replies, the model's thinking and every file the agent reads. Never put a secret in a prompt.
 

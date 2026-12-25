@@ -25,6 +25,18 @@ class Init(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0); self.assertEqual(open(r + '/.github/workflows/verify.yml').read(), 'name: mine\n')
 
 
+class Check(unittest.TestCase):
+    def test_uncommitted_files_are_used_and_nothing_changes(self):
+        r = make_repo({'a': '1'}); git = lambda *a: subprocess.run(['git', '-C', r, *a], capture_output=True, text=True).stdout
+        os.makedirs(r + '/.github'); f = r + '/.github/certified-agent.json'
+        before = git('rev-parse', 'HEAD')
+        for test, code in (('test -f new && echo FOUND', 0), ('exit 3', 1)):
+            with open(f, 'w') as h: json.dump({'environments': {'default': {'test': test}}}, h)
+            open(r + '/new', 'w').close(); status = git('status', '--porcelain')
+            p = certify(r, 'check'); self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+            self.assertEqual('FOUND' in p.stdout.replace('echo FOUND', ''), code == 0); self.assertEqual((git('status', '--porcelain'), git('rev-parse', 'HEAD')), (status, before))
+
+
 class FindPR(unittest.TestCase):
     def test_exact_commit_and_repository(self):
         pr = lambda n, sha, owner: {'number': n, 'headRefOid': sha, 'headRepository': {'name': 'p'}, 'headRepositoryOwner': {'login': owner}, 'body': ''}

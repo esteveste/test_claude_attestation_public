@@ -139,12 +139,12 @@ def gh_attestation(path, policy, repo):
 
 
 def attribute(project, base, head, runs):
-    """Added lines the model wrote itself (Write/Edit input) against lines a command produced."""
+    """Added lines the model wrote itself (whole lines in its Write, Edit or Bash input) against lines a command produced."""
     wrote = set()
     for r in runs:
         for e in r['exchanges']:
             for b in e['response']:
-                if b.get('type') == 'tool_use' and b.get('name') in ('Write', 'Edit', 'MultiEdit', 'NotebookEdit'):
+                if b.get('type') == 'tool_use' and b.get('name') in ('Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash'):
                     stack = [b.get('input')]
                     while stack:
                         v = stack.pop()

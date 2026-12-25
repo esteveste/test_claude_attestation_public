@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix: { group: [test_recorder, test_run.Isolation, test_run.Collection, test_run.ClaudeCode, test_verify, test_project, test_environments.Python, test_environments.ProjectTests, test_environments.Node, test_environments.Config] }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - working-directory: tests
         env: { GROUP: '${{ matrix.group }}' }

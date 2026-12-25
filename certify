@@ -12,7 +12,7 @@ Needs `gh` (logged in) and git. The token goes from your terminal to GitHub's en
 `gh secret set`; this script never reads it.
 """
 import argparse, json, os, re, subprocess, sys, tempfile, time
-TOOLS = 'esteveste/test_claude_attestation_public@v1'
+TOOLS = 'esteveste/test_claude_attestation_public@v2'
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'certify.json')
 WORKFLOW, SECRET = 'certify.yml', 'CLAUDE_CODE_OAUTH_TOKEN'
 
@@ -94,9 +94,15 @@ def init(a, s):
 
 def check(a, s):
     top = sh('git', 'rev-parse', '--show-toplevel'); f = os.path.join(top, '.github', 'certified-agent.json')
-    names = [a.environment] if a.environment else list(json.load(open(f)).get('environments') or {'default': {}})
+    names = [a.environment] if a.environment else list((json.load(open(f)) if os.path.exists(f) else {}).get('environments') or {'default': {}})
     tool = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'runner', 'run.py')
-    sys.exit(max(subprocess.run([sys.executable, tool, '--base', top, '--environment', n, '--check-environment']).returncode for n in names))
+    with tempfile.TemporaryDirectory() as t:   # the files as they are now, committed or not; the repository is not touched
+        env = {**os.environ, 'GIT_INDEX_FILE': t + '/index'}
+        sh('git', '-C', top, 'add', '-A', env=env); tree = sh('git', '-C', top, 'write-tree', env=env)
+        now = sh('git', '-C', top, '-c', 'user.name=check', '-c', 'user.email=check@localhost', 'commit-tree', tree, '-m', 'current files')
+        sh('git', 'clone', '-q', '--shared', '--no-checkout', top, t + '/now'); sh('git', '-C', t + '/now', 'checkout', '-q', '-B', 'now', now)
+        codes = [subprocess.run([sys.executable, tool, '--base', t + '/now', '--environment', n, '--check-environment']).returncode for n in names]
+    sys.exit(1 if any(codes) else 0)
 
 
 def main():
