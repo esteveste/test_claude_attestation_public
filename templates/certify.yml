@@ -1,4 +1,4 @@
-# In the contributor's repository: .github/workflows/certify.yml
+# Contributors run this in their fork (`certify run`). Written by `certify init`.
 name: certify
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
 permissions: {}
 jobs:
   run:
-    uses: esteveste/test_claude_attestation_public/.github/workflows/certified-agent.yml@main
+    uses: TOOLS_REPO/.github/workflows/certified-agent.yml@TOOLS_SHA
     permissions: { contents: read, actions: read, id-token: write, attestations: write }
     with:
       prompt: ${{ inputs.prompt }}

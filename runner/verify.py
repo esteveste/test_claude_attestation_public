@@ -170,7 +170,7 @@ def hidden(text):
 
 
 def verify(project, upstream, head, policy, repo, dirs, attestation=gh_attestation):
-    rep = {'errors': [], 'review': [], 'prompts': [], 'files': {}, 'downloads': [], 'test': None, 'runs': len(dirs), 'exchanges': 0, 'commands': 0}
+    rep = {'errors': [], 'review': [], 'prompts': [], 'files': {}, 'downloads': [], 'test': None, 'loaded': [], 'runs': len(dirs), 'exchanges': 0, 'commands': 0}
     err, review = rep['errors'].append, rep['review'].append
     try:
         if not dirs: raise ValueError('no certified runs')
@@ -179,6 +179,7 @@ def verify(project, upstream, head, policy, repo, dirs, attestation=gh_attestati
             try:
                 attestation(os.path.join(d, 'statement.json'), policy, repo); runs.append(load_run(d))
             except (ValueError, KeyError, OSError) as e: raise ValueError(f'run {n}: {e}')
+        rep['loaded'] = runs   # signed and unchanged; what follows judges them
         origin = runs[0]['statement']['origin']
         if not re.fullmatch('[0-9a-f]{40}', origin['commit']): raise ValueError('bad origin commit')
         if git(project, 'merge-base', '--is-ancestor', origin['commit'], upstream, ok=(0, 1, 128)).returncode:

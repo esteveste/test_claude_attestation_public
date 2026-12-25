@@ -1,0 +1,31 @@
+# The project's check on pull requests. Called by the project's verify.yml, pinned to a commit.
+name: certified-verify
+on:
+  workflow_call:
+    inputs:
+      repo: { type: string, default: '' }
+      head: { type: string, default: '' }
+      runs: { type: string, default: '' }
+permissions: {}
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: read, pull-requests: write, statuses: write }
+    steps:
+      - name: Trusted tools (from the commit of this workflow)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { repository: '${{ job.workflow_repository }}', ref: '${{ job.workflow_sha }}', path: tools, persist-credentials: false }
+      - name: The project's default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: '${{ github.event.repository.default_branch }}', path: project, fetch-depth: 0, persist-credentials: false }
+      - name: Verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ inputs.repo || github.event.workflow_run.head_repository.full_name }}
+          HEAD: ${{ inputs.head || github.event.workflow_run.head_sha }}
+          RUNS: ${{ inputs.runs }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: python3 -I tools/runner/check_pr.py

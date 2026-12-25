@@ -1,0 +1,22 @@
+# Sets the commit status "certified" on pull requests and posts the report. Written by `certify init`.
+# workflow_run uses the default branch's version of this file, which a pull request cannot change.
+name: verify
+on:
+  # Any workflow a pull request runs, not only pr.yml: a pull request can delete that one and bring its own.
+  workflow_run: { workflows: ['*'], types: [completed] }
+  workflow_dispatch:
+    inputs:
+      repo: { description: 'Contributor repository', type: string, required: true }
+      head: { description: 'Branch or commit there', type: string, required: true }
+      runs: { description: 'Run ids, oldest first', type: string, required: true }
+permissions: {}
+concurrency: { group: 'verify-${{ github.event.workflow_run.head_sha || github.run_id }}', cancel-in-progress: false }
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'
+    uses: TOOLS_REPO/.github/workflows/certified-verify.yml@TOOLS_SHA
+    permissions: { contents: read, pull-requests: write, statuses: write }
+    with:
+      repo: ${{ inputs.repo }}
+      head: ${{ inputs.head }}
+      runs: ${{ inputs.runs }}

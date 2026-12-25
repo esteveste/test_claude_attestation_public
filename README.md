@@ -1,9 +1,14 @@
-# test_claude_attestation_public
-**Test repository.** An experiment in certified agent runs: a coding agent runs on a GitHub-hosted runner, in a container with no network and no login token. A recorder outside the container adds the contributor's credential, forwards model calls and records them, and GitHub signs a digest of the record.
+# Certified agent runs (experimental)
+Accept agent-written pull requests with proof of where they came from: which prompts were given, what the model answered, which commands ran, and that the code is exactly what came out.
 
-- `runner/`: the recorder, the run script and the container image.
-- `.github/workflows/certified-agent.yml`: the reusable workflow a contributor calls.
-- `examples/caller.yml`: what the contributor's repository contains.
-- `tests/`: attacks from inside the container.
+**This is a test repository.** The design is unreviewed; don't rely on it yet.
 
-Everything here, including prompts and run records, is public. Never put a token in a file, an issue or a prompt.
+- **Maintainers:** `certify init` adds a config file and three small workflows. Then choose your Docker image, package registries and tests. See [docs/maintainers.md](docs/maintainers.md).
+- **Contributors:** `certify setup OWNER/PROJECT`, then `certify run "..."` and `certify pr RUN`. You use your own Claude login, stored as an encrypted secret in your own fork. The agent never sees it.
+
+**Runs are public:** prompts, replies, the model's thinking and every file the agent reads. Never put a secret in a prompt.
+
+## How it works
+Claude Code runs on a GitHub-hosted runner, in a container with no network and no token. A recorder outside the container adds the token and records every model call. GitHub signs a digest of the record. The project's check verifies the signature, the chain of runs, the tests and that the code is unchanged.
+
+`runner/` has the code, `tests/` the attacks it is tested against, `examples/project/` an example project.

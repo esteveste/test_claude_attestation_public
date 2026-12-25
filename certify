@@ -4,6 +4,7 @@
   certify setup OWNER/PROJECT              fork it, turn Actions on, store your token as a secret of the fork
   certify run "PROMPT" [--model M] [--env E]   start a run and wait for it
   certify run "PROMPT" --continue RUN      continue an earlier run (same session, same files)
+  certify init [--tools OWNER/REPO@REF]    maintainers: add or update the workflows in this repository
   certify check [ENVIRONMENT]              maintainers: build the project's environments and run their tests
   certify pr RUN                           open the pull request with that run's result
 
@@ -11,6 +12,7 @@ Needs `gh` (logged in) and git. The token goes from your terminal to GitHub's en
 `gh secret set`; this script never reads it.
 """
 import argparse, json, os, re, subprocess, sys, tempfile, time
+TOOLS = 'esteveste/test_claude_attestation_public@v1'
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'certify.json')
 WORKFLOW, SECRET = 'certify.yml', 'CLAUDE_CODE_OAUTH_TOKEN'
 
@@ -68,6 +70,28 @@ def pr(a, s):
              '--body', f'Certified-Runs: {",".join(chain)}'))
 
 
+def init(a, s):
+    repo, _, ref = a.tools.partition('@')
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', repo) or not re.fullmatch(r'[\w.-]+', ref): sys.exit('give the tools as OWNER/REPO@TAG or @COMMIT')
+    sha = ref if re.fullmatch('[0-9a-f]{40}', ref) else sh('gh', 'api', f'repos/{repo}/commits/{ref}', '-q', '.sha')
+    top = sh('git', 'rev-parse', '--show-toplevel'); here = os.path.dirname(os.path.realpath(__file__))
+    os.makedirs(os.path.join(top, '.github', 'workflows'), exist_ok=True)
+    for name in ('certify.yml', 'pr.yml', 'verify.yml'):
+        path = os.path.join(top, '.github', 'workflows', name)
+        if os.path.exists(path) and 'certify init' not in open(path).read() and not a.force: sys.exit(f'{path} exists and is not ours; use --force to replace it')
+        text = open(os.path.join(here, 'templates', name)).read().replace('TOOLS_REPO', repo).replace('TOOLS_SHA', sha)
+        with open(path, 'w') as f: f.write(text)
+    path = os.path.join(top, '.github', 'certified-agent.json'); c = json.load(open(path)) if os.path.exists(path) else {}
+    before = [d for d in c.get('signer_digests', []) if d != sha][:1]   # open pull requests may have used the previous one
+    c = {'signer_workflow': f'{repo}/.github/workflows/certified-agent.yml', 'signer_digests': [sha, *before],
+         'predicate_type': f'https://github.com/{repo}/session/v1', 'models': c.pop('models', ['claude-haiku-', 'claude-sonnet-', 'claude-opus-']),
+         **{k: v for k, v in c.items() if k not in ('signer_workflow', 'signer_digests', 'predicate_type')}}
+    c.setdefault('environments', {}); c.setdefault('review_paths', [])
+    with open(path, 'w') as f: json.dump(c, f, indent=1); f.write('\n')
+    print(f'Pinned to {repo} at {sha}.\nNow: 1. add your environments to .github/certified-agent.json and try them with `certify check`\n'
+          '     2. commit .github/ to the default branch\n     3. in the branch protection rules, require the status "certified"')
+
+
 def check(a, s):
     top = sh('git', 'rev-parse', '--show-toplevel'); f = os.path.join(top, '.github', 'certified-agent.json')
     names = [a.environment] if a.environment else list(json.load(open(f)).get('environments') or {'default': {}})
@@ -82,10 +106,11 @@ def main():
     p.add_argument('--env', default='default')
     p.add_argument('--continue', dest='cont', type=lambda x: str(int(x))); p.add_argument('--no-sync', action='store_true')
     p = sub.add_parser('pr'); p.add_argument('run', type=lambda x: str(int(x))); p.add_argument('--branch-only', action='store_true')
+    p = sub.add_parser('init'); p.add_argument('--tools', default=TOOLS); p.add_argument('--force', action='store_true')
     p = sub.add_parser('check'); p.add_argument('environment', nargs='?')
     a = ap.parse_args(); s = load()
     if a.cmd in ('run', 'pr') and 'fork' not in s: sys.exit('run `certify setup OWNER/PROJECT` first')
-    {'setup': setup, 'run': run, 'pr': pr, 'check': check}[a.cmd](a, s)
+    {'setup': setup, 'run': run, 'pr': pr, 'check': check, 'init': init}[a.cmd](a, s)
 
 
 if __name__ == '__main__': main()

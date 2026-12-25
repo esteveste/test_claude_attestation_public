@@ -46,6 +46,8 @@ jobs:
           printf '%s\n' "$PROMPT" > prompt.txt
           python3 -I tools/runner/run.py --base base --prompt prompt.txt --model "$MODEL" --environment "$ENVIRONMENT" --out out ${PREVIOUS:+--previous "$PREVIOUS"}
           echo "statement_sha256=$(sha256sum out/statement.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Session page
+        run: python3 -I tools/runner/session.py out > "$GITHUB_STEP_SUMMARY" || echo 'no session page'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: certified-run, path: out, if-no-files-found: error }
 
